@@ -19,8 +19,8 @@ When a rule here and the official docs disagree, the docs win. Update this file.
   - `npm run lint`: ESLint with `eslint-plugin-obsidianmd`'s recommended rules, the same guidelines Obsidian's automated review checks. Test and build files run in Node, so `eslint.config.mjs` turns off the Node-module and `globalThis` rules for them.
 - Release files: `main.js`, `manifest.json` and `styles.css`. To test by hand, copy them to `<Vault>/.obsidian/plugins/<plugin-id>/`, reload Obsidian and enable the plugin in **Settings → Community plugins**.
 - Keep `main.ts` to the plugin lifecycle (load, unload, registering things). Give every other file one job, and split a file that grows past roughly 200–300 lines by job.
-- Releases: tag each one exactly as the manifest `version` (next `0.3.0`), with no `v` (the earlier `v0.1` tag broke that rule).
-- Release only by pushing that tag. `.github/workflows/release.yml` runs the tests and Obsidian's `obsidian-workflows` action, which builds, attests `main.js` and `styles.css`, and creates a draft release; then publish the draft. Never upload release files by hand: they would have no artifact attestation, which the directory's scorecard checks.
+- Releases: tag each one exactly as the manifest `version`, with no `v` (the earlier `v0.1` tag broke that rule).
+- Release only by pushing that tag. `.github/workflows/release.yml` runs the tests and Obsidian's `obsidian-workflows` action, which builds, attests `main.js` and `styles.css`, and creates a draft release. Read the run's **Lint** step before you publish the draft: every `[scanner-eslint]` or `[scanner-stylelint]` warning there also shows on the plugin's directory page. Never upload release files by hand: they would have no artifact attestation, which the directory's scorecard checks.
 - Decision: `onload()` sets the CSS variables and registers the editor extension and Reading view processor directly, not in `onLayoutReady()`. It's cheap, and waiting would draw notes with default sizes first and then make them jump (see section 9).
 
 ## 1. Manifest, versions and releases
@@ -87,6 +87,7 @@ When a rule here and the official docs disagree, the docs win. Update this file.
 - Check with `instanceof` before treating something as `TFile`, `TFolder` and so on.
 - No `as any`. Type things properly.
 - Bundle everything into `main.js`; no runtime dependencies outside it.
+- Set `"types": []` in `tsconfig.json`, so `tsc` and ESLint see only the built-in APIs that `lib` lists. The directory's scanner lints with your `tsconfig.json` under TypeScript 6, which loads no `@types` packages by default. Without that line, TypeScript 5 loads `@types/node` (a dependency of `eslint-plugin-obsidianmd`) and its newer libraries, so an API past `lib` passes every local check and only shows in the directory as `no-unsafe-*` warnings. That's how `matchAll` slipped into 0.3.0. To use a newer API, raise `lib` once Obsidian's desktop and mobile apps support it.
 
 ## 6. Security, privacy and disclosures
 
@@ -214,6 +215,7 @@ getSettingDefinitions(): SettingDefinitionItem[] {
 ## 11. Before every release
 
 - [ ] Type check, tests, lint and production build pass. `main.js` is minified.
+- [ ] After the tag's run, its **Lint** step shows no `[scanner-eslint]` or `[scanner-stylelint]` warnings. Fix them before you publish the draft.
 - [ ] `manifest.json` `version` is bumped, `versions.json` has the new entry, and the Git tag equals the version.
 - [ ] The release has `main.js` and `manifest.json` attached, plus `styles.css` if it exists.
 - [ ] `LICENSE` exists. The README states the license, credits bundled code, and covers every disclosure from section 6.

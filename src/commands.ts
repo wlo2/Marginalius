@@ -23,8 +23,11 @@ export function insertMarginalia(editor: Editor, side: "left" | "right"): void {
 		.sort((x, y) => x.from - y.from);
 
 	// Wrapping an existing note or comment, or inserting inside one, would
-	// nest the markers and break both.
-	const comments = [...doc.matchAll(/%%[\s\S]*?%%/g)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+	// nest the markers and break both. Inline code is matched so that a `%%`
+	// in it does not pair up with a real one.
+	const comments = [...doc.matchAll(/`[^`\n]*`|%%[\s\S]*?%%/g)]
+		.filter((m) => m[0].startsWith("%%"))
+		.map((m) => ({ from: m.index, to: m.index + m[0].length }));
 	const taken = [...findMarginalia(doc), ...comments];
 	const nested = edits.some(
 		(edit) => edit.text.includes("%%") || taken.some((span) => span.from < edit.to && edit.from < span.to)

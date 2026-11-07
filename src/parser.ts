@@ -18,19 +18,21 @@ interface MarginaliaMatch {
  * The `>` / `<` marker right after the opening `%%` distinguishes a marginalia
  * from an ordinary `%% comment %%`.
  *
- * The first two alternatives consume fenced code blocks and inline code spans
- * so markers written inside code (e.g. docs about this syntax) stay literal.
- * A fence may sit in a quote or be indented. A line with more backticks after
- * its opening run is inline code, not a fence.
- * Groups: 1 fence, 2 backtick run, 3 marker, 4 body.
+ * The first three alternatives consume fenced code blocks and inline code
+ * spans so markers written inside code (e.g. docs about this syntax) stay
+ * literal. A fence may sit in a quote or be indented, and closes on a line with
+ * the same prefix. Unclosed, only one at the top level runs to the end of the
+ * text; elsewhere it may be a code sample of a fence. A line with more backticks
+ * after its opening run is inline code, not a fence.
+ * Groups: 1 fence prefix, 2 fence, 3 backtick run, 4 marker, 5 body.
  * The first `%%` ends a note, even inside its inline code: Reading view ends
  * the comment there, so a later one would leave the rest of the note on show.
  * shortcut: inline code only on one line, no backticks inside a span; indented
- * code without a fence and a fence on a list bullet's line are not skipped; a
- * fence in a quote or list runs to its closing fence, even past the quote.
+ * code without a fence, a fence on a list bullet's line and an unclosed fence in
+ * a quote or list are not skipped.
  */
 const MARGINALIA_PATTERN =
-	/^[ \t>]*(`{3,}(?=[^`\n]*$)|~{3,})[^\n]*(?:\n[\s\S]*?(?:\n[ \t>]*\1[^\n]*|$(?![\s\S]))|$(?![\s\S]))|(`+)[^`\n]*?\2|%%([><])([\s\S]*?)%%/gm;
+	/^([ \t>]*)(`{3,}(?=[^`\n]*$)|~{3,})[^\n]*(?:\n[\s\S]*?)??\n\1 {0,3}\2[`~]*[ \t\r]*$|^ {0,3}(?:`{3,}(?=[^`\n]*$)|~{3,})[\s\S]*|(`+)[^`\n]*?\3|%%([><])([\s\S]*?)%%/gm;
 
 /** Characters that prevent line breaks; normalized so narrow notes wrap. */
 const NON_BREAKING_REGEX = /[\u00A0\u202F\u2007\u2060\uFEFF\u2011]/g;
@@ -64,14 +66,14 @@ export function findMarginalia(text: string, baseOffset = 0): MarginaliaMatch[] 
 	MARGINALIA_PATTERN.lastIndex = 0;
 	let match: RegExpExecArray | null;
 	while ((match = MARGINALIA_PATTERN.exec(text)) !== null) {
-		const marker = match[3];
+		const marker = match[4];
 		if (marker === undefined) continue; // code, skipped
 		const lineStart = text.slice(text.lastIndexOf("\n", match.index) + 1, match.index);
 		matches.push({
 			from: baseOffset + match.index,
 			to: baseOffset + match.index + match[0].length,
 			side: marker === ">" ? "left" : "right",
-			content: normalizeContent(unquote(match[4] ?? "", lineStart)),
+			content: normalizeContent(unquote(match[5] ?? "", lineStart)),
 		});
 	}
 	return matches;

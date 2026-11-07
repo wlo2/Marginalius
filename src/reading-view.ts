@@ -43,11 +43,7 @@ export function registerReadingView(plugin: MarginaliusPlugin): void {
 			// A full re-render keeps the elements of sections whose text did not change.
 			el.removeClass("marginalia-hidden");
 
-			// A full re-render (e.g. after a settings change) passes empty text.
-			// The last text shown can be newer than the saved file.
-			const file = plugin.app.vault.getFileByPath(ctx.sourcePath);
-			const shown = ctx.docId === cachedDoc ? cachedText : "";
-			const text = info.text || shown || (file ? await plugin.app.vault.cachedRead(file) : "");
+			const text = info.text;
 			if (text !== cachedText || ctx.docId !== cachedDoc) {
 				cachedDoc = ctx.docId;
 				cachedText = text;
@@ -60,6 +56,8 @@ export function registerReadingView(plugin: MarginaliusPlugin): void {
 				const notes = matches.filter((m) => m.content.includes("\n")).map((m) => m.content).join("\0");
 				const render = `${ctx.docId} ${ctx.sourcePath}`;
 				const before = crossing.get(render);
+				// An embed gets a new `docId` on every redraw, so this would only grow.
+				if (crossing.size > 500) crossing.clear();
 				crossing.set(render, notes);
 				if (before !== undefined && before !== notes) rerender(plugin, ctx.sourcePath);
 			}

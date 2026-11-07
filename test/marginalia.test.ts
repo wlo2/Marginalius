@@ -1,3 +1,5 @@
+// tsconfig.json loads no @types packages (see AGENTS.md), and the tests run in Node.
+/// <reference types="node" />
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EditorSelection, EditorState } from "@codemirror/state";
@@ -70,6 +72,18 @@ test("parser: code in quotes, indented code and inline triple backticks", () => 
 	assert.deepEqual(contents("```foo``` is code\n\n%%> real %%"), ["real"]);
 	// A fence's info string may not hold backticks, so this one stays a fence.
 	assert.deepEqual(contents("```js\n%%> in code %%\n```"), []);
+	// An empty block closes right away, so code and text do not swap after it.
+	assert.deepEqual(contents("```\n```\n\n%%> real %%"), ["real"]);
+	assert.deepEqual(contents("```\r\n```\r\n\r\n%%> real %%"), ["real"]);
+	assert.deepEqual(contents("```\n```\n\n%%> real %%\n\n```\n%%> in code %%\n```\n\n%%> also %%"), ["real", "also"]);
+	// A lone fence in indented code or a quote opens nothing, and does not pair up with a later fence.
+	assert.deepEqual(contents("Example:\n\n    ```\n\n%%> real %%"), ["real"]);
+	assert.deepEqual(contents("Example:\n\n\t~~~\n\n%%> real %%"), ["real"]);
+	assert.deepEqual(contents("> ```\n> code\n\nplain\n\n%%> real %%"), ["real"]);
+	assert.deepEqual(contents("    ```\n\ntext %%> real %%\n\n```js\n%%> in code %%\n```\n\n%%> also %%"), ["real", "also"]);
+	// A closing fence has no text after it, and may be longer or slightly indented.
+	assert.deepEqual(contents("```\n%%> in code %%\n``` js\n%%> in code %%\n```\n%%> real %%"), ["real"]);
+	assert.deepEqual(contents("```\n%%> in code %%\n  `````\n%%> real %%"), ["real"]);
 });
 
 test("parser: a note in a quote or callout loses the quote's `>` on its later lines", () => {
@@ -142,7 +156,6 @@ test("reading view: a changed multi-line note redraws its file once, an embed of
 	registerReadingView({
 		registerMarkdownPostProcessor: (processor: typeof process) => (process = processor),
 		app: {
-			vault: { getFileByPath: () => null },
 			workspace: { onLayoutReady: () => {}, iterateAllLeaves: (visit: (leaf: unknown) => void) => visit({ view }) },
 		},
 	} as never);
@@ -190,6 +203,11 @@ test("insert command: each selection keeps its own text", () => {
 	insertMarginalia(stray.editor, "left");
 	assert.equal(stray.doc(), "50%% a %%> b %% c");
 	assert.deepEqual(notices, Array(7).fill("A marginalia note can't go inside another note or comment"));
+
+	// A `%%` in inline code pairs up with nothing, so the text after it is free.
+	const code = fakeEditor("Use `%%` to open. text %%> note %%", [[20, 20]]);
+	insertMarginalia(code.editor, "left");
+	assert.equal(code.doc(), "Use `%%` to open. te%%>  %%xt %%> note %%");
 
 	// Right before or after a note is fine.
 	const beside = fakeEditor("a %%> b %% c", [[2, 2], [10, 10]]);
